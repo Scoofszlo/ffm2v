@@ -88,6 +88,7 @@ You can customize the encoding options using the available flags:
 - `--interpolation-mode <mode>`: Allow smoother motion vidoes by enabling frame interpolation using `minterpolate` or `video2x`. See **[Interpolating a video](#interpolating-a-video)** for the mode-specific options and requirements.
 - `--disable-audio`: Disable audio in the output video.
 - `--keep-rotation-metadata`: Keep the input video's rotation metadata instead of rotating the pixels (default: false). It has no effect if the video has no rotation metadata. With this flag, players that respect rotation metadata will display the video upright, while players that ignore it will show it sideways. Using this flag together with `--resolution` will refer to the stored frame rather than the displayed frame. For example, on a 3840x2160 video rotated 90°, `--resolution -2:1080` produces 1920x1080 stored frames that display as 1080x1920.
+- `--vfilter, --vf <filter>`: Apply a custom FFmpeg video filter string (e.g., `crop=640:360:100:50,fps=30`). ffm2v's own video filters (`--stabilize`, `--interpolation-mode minterpolate`, and `--resolution`) go into the same FFmpeg's `-vf` chain, so your filter is always appended after them. See **[Some notes to remember](#some-notes-to-remember)**. Only available on `encode`.
 - `--ffmpeg-path <path>`: Use a specific FFmpeg executable instead of the one found on your PATH. The command fails with an error if the path cannot be resolved.
 
 #### Examples
@@ -191,6 +192,7 @@ ffm2v does not stop you from setting a size larger than the source (called as up
 - **Interpolation:** With `--interpolation-mode minterpolate`, scaling happens after interpolation. With `--interpolation-mode video2x`, scaling happens before interpolation, so `video2x` works on the already-scaled frames.
 - **Rotated videos:** If you use `--keep-rotation-metadata` together with `--resolution`, the resolution refers to the stored frame instead of the displayed frame. For example, `--resolution -2:1080` on a 90°-rotated 3840x2160 video produces a 1920x1080 stored frame that displays as 1080x1920. Otherwise, the rotation is baked into the pixels before scaling, so `--resolution` refers to the displayed frame. With the same example, `--resolution -2:1080` produces a 608x1080 video that displays upright at that size.
 - **Merging:** `merge` has no `--resolution` option. Every input is scaled to the largest resolution among the inputs.
+- **Custom filters:** Stabilization, `minterpolate`, and `--resolution` scaling are all FFmpeg video filters that ffm2v places in one FFmpeg `-vf` chain. ffm2v's `--vf` is appended to the end of that chain, so it runs after them. If your filter changes the frame size or frame rate, the output reflects that. With `--interpolation-mode video2x`, the chain runs in the FFmpeg pre-stage before interpolation.
 
 ### Stabilizing a video
 
@@ -265,7 +267,7 @@ ffm2v merge -i <file...> [options]
 
 where `<file...>` is a space-separated list of video files to merge. The output file will be created in the same directory as the first input file, with `-merged` appended to the base name.
 
-All encoding flags except `--resolution` are available for `merge`. The output resolution that will be used is always the largest among the inputs, so `--resolution` is not available.
+`--resolution`, `--vf`, and `--keep-rotation-metadata` are `encode`-only and not available for `merge`. The output resolution that will be used is always the largest among the inputs, so `--resolution` is not available. The other encoding flags work on `merge`.
 
 > [!IMPORTANT]  
 > This operation does not merge videos losslessly. The videos will be re-encoded to match the highest resolution and frame rate among the input videos. This means videos that are lower than the highest resolution and frame rate will be rescaled and have their frame rates increased. When `--interpolation-mode minterpolate` and `--target-fps <fps>` are used, the output frame rate is that value instead of the highest input frame rate. When `--interpolation-mode video2x` is used, the output frame rate is the highest input frame rate multiplied by `--fps-multiplier`.
@@ -308,7 +310,7 @@ H.265 is my preferred video codec as it provides better file size while maintain
 
 ### Will you support more params and complex filterchains for encoding?
 
-It is possible in the future but for now, it is not a priority as my use cases just revolves around simple encoding and not complicated workflows. I will add more options if I find myself needing it in the future.
+Complex filterchains are not a priority for now, as my use cases mostly revolve around simple encoding rather than complicated workflows. The `--vf` option passes a custom FFmpeg filter string straight through to `encode`, so you can apply filters that ffm2v does not offer as flags. I will add more options if I find myself needing it in the future.
 
 ### Is audio re-encoded?
 

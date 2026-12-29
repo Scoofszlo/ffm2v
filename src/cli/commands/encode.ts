@@ -20,7 +20,7 @@ const encodingOpts = [
   () =>
     new Option(
       "--vfilter, --vf <filter>",
-      "Custom video filter/s to apply. If you use stabilization or minterpolate filters, they will be applied first before your custom filters (e.g., crop=640:360:100:50,fps=30)",
+      "Custom video filter(s) appended to FFmpeg's -vf chain, after the built-in stabilization, minterpolate, and --resolution filters (e.g., crop=640:360:100:50,fps=30)",
     ).default(null),
   () =>
     new Option(
