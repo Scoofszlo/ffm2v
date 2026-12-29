@@ -16,6 +16,7 @@ describe("ArgsParser", () => {
         crf: 23,
         resolution: null,
         disableAudio: false,
+        vf: null,
         keepRotationMetadata: false,
         interpolationMode: null,
         targetFps: null,
@@ -42,6 +43,8 @@ describe("ArgsParser", () => {
         "99",
         "--resolution",
         "invalid-resolution",
+        "--vfilter",
+        "crop=640:360:100:50,fps=30",
         "--disable-audio",
       ]),
     ).toEqual({
@@ -53,6 +56,7 @@ describe("ArgsParser", () => {
         crf: "99",
         resolution: "invalid-resolution",
         disableAudio: true,
+        vf: "crop=640:360:100:50,fps=30",
         keepRotationMetadata: false,
         interpolationMode: null,
         targetFps: null,
@@ -62,6 +66,13 @@ describe("ArgsParser", () => {
         stabilize: null,
         ffmpegPath: null,
       },
+    });
+  });
+
+  it("parses the --vf alias for the custom video filter", () => {
+    expect(parseArgs(["encode", "-i", "video.mp4", "--vf", "fps=30"])).toEqual({
+      type: "encode",
+      options: expect.objectContaining({ vf: "fps=30" }),
     });
   });
 
