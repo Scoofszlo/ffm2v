@@ -79,6 +79,7 @@ const encodeOptionsSchema = commonOptionsSchema
         return { width, height };
       }),
     keepRotationMetadata: z.boolean().default(false),
+    vf: z.string().nullable().default(null),
   })
   .and(videoCodecsSchema)
   .superRefine((data, ctx) => {

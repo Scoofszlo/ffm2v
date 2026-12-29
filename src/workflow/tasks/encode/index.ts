@@ -235,6 +235,11 @@ export async function runEncode(workflow: EncodeWorkflow) {
       fch.addFilter(scaleFilter);
     }
 
+    // If user adds a custom filter, add it to the filterchain
+    if (opts.vf) {
+      fch.addFilter(opts.vf);
+    }
+
     const filterchain = fch.getFilters();
 
     // video2x interpolation: FFmpeg applies the filter chain and pipes the
