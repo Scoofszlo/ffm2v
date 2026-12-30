@@ -25,6 +25,9 @@ class FFmpegArgs {
   }
 
   get crf() {
+    if (this.opts.crf === null || this.opts.crf === undefined) {
+      return [];
+    }
     return ["-crf", this.opts.crf.toString()];
   }
 
