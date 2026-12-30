@@ -215,16 +215,6 @@ export async function runEncode(workflow: EncodeWorkflow) {
       fch.addFilter(stabFilter);
     }
 
-    // If user supplies an interpolation value, generate the minterpolate
-    // filter and add it to the filterchain
-    if (opts.interpolationMode === "minterpolate" && opts.targetFps) {
-      const minterpFilter = generateMinterpolateFilter({
-        ...MINTERPOLATE_BALANCED_PRESET,
-        fps: opts.targetFps,
-      });
-      fch.addFilter(minterpFilter);
-    }
-
     // If user supplies a resolution value, generate the scale filter and
     // add it to the filterchain
     if (opts.resolution) {
@@ -233,6 +223,16 @@ export async function runEncode(workflow: EncodeWorkflow) {
         opts.resolution.height,
       );
       fch.addFilter(scaleFilter);
+    }
+
+    // If user supplies an interpolation value, generate the minterpolate
+    // filter and add it to the filterchain
+    if (opts.interpolationMode === "minterpolate" && opts.targetFps) {
+      const minterpFilter = generateMinterpolateFilter({
+        ...MINTERPOLATE_BALANCED_PRESET,
+        fps: opts.targetFps,
+      });
+      fch.addFilter(minterpFilter);
     }
 
     // If user adds a custom filter, add it to the filterchain

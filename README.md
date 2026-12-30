@@ -189,10 +189,10 @@ ffm2v does not stop you from setting a size larger than the source (called as up
 
 #### Some notes to remember
 
-- **Interpolation:** With `--interpolation-mode minterpolate`, scaling happens after interpolation. With `--interpolation-mode video2x`, scaling happens before interpolation, so `video2x` works on the already-scaled frames.
+- **Interpolation:** With either `--interpolation-mode minterpolate` or `--interpolation-mode video2x`, scaling happens before interpolation, so the interpolation works on the already-scaled frames.
 - **Rotated videos:** If you use `--keep-rotation-metadata` together with `--resolution`, the resolution refers to the stored frame instead of the displayed frame. For example, `--resolution -2:1080` on a 90°-rotated 3840x2160 video produces a 1920x1080 stored frame that displays as 1080x1920. Otherwise, the rotation is baked into the pixels before scaling, so `--resolution` refers to the displayed frame. With the same example, `--resolution -2:1080` produces a 608x1080 video that displays upright at that size.
 - **Merging:** `merge` has no `--resolution` option. Every input is scaled to the largest resolution among the inputs.
-- **Custom filters:** Stabilization, `minterpolate`, and `--resolution` scaling are all FFmpeg video filters that ffm2v places in one FFmpeg `-vf` chain. ffm2v's `--vf` is appended to the end of that chain, so it runs after them. If your filter changes the frame size or frame rate, the output reflects that. With `--interpolation-mode video2x`, the chain runs in the FFmpeg pre-stage before interpolation.
+- **Custom filters:** Stabilization, `--resolution` scaling, and `minterpolate` are all FFmpeg video filters that ffm2v places in one FFmpeg `-vf` chain, in that order. ffm2v's `--vf` is appended to the end of that chain, so it runs after them. If your filter changes the frame size or frame rate, the output reflects that. With `--interpolation-mode video2x`, the chain runs in the FFmpeg pre-stage before interpolation.
 
 ### Stabilizing a video
 
