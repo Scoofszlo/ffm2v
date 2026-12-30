@@ -44,6 +44,7 @@ describe("WorkflowSchema", () => {
           crf: 0,
           resolution: { width: 1920, height: 1080 },
           disableAudio: false,
+          vf: null,
           keepRotationMetadata: false,
           interpolationMode: null,
           targetFps: null,
@@ -206,6 +207,23 @@ describe("WorkflowSchema", () => {
       }
 
       expect(workflow.options.encoder).toEqual("libsvtav1");
+    });
+
+    it("keeps a custom video filter string as provided", () => {
+      const workflow = parseWorkflow({
+        type: "encode",
+        options: {
+          input: "video.mp4",
+          output: null,
+          vf: "crop=640:360:100:50,fps=30",
+        },
+      });
+
+      if (workflow.type !== "encode") {
+        throw new Error("Expected the encode workflow");
+      }
+
+      expect(workflow.options.vf).toEqual("crop=640:360:100:50,fps=30");
     });
 
     it("rejects keepRotationMetadata with video2x interpolation", () => {

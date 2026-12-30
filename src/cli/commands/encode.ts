@@ -19,6 +19,11 @@ const encodingOpts = [
   ...commonEncodingOpts,
   () =>
     new Option(
+      "--vfilter, --vf <filter>",
+      "Custom video filter(s) appended to FFmpeg's -vf chain, after the built-in stabilization, minterpolate, and --resolution filters (e.g., crop=640:360:100:50,fps=30)",
+    ).default(null),
+  () =>
+    new Option(
       "--keep-rotation-metadata",
       "Keep the input video's rotation metadata instead of baking rotation into the pixels",
     ).default(false),
