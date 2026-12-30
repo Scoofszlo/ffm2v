@@ -6,14 +6,14 @@ const parseArgs = (args: string[]) => {
 };
 
 describe("ArgsParser", () => {
-  it("parses encode input and applies common-option defaults", () => {
+  it("parses encode input without workflow defaults", () => {
     expect(parseArgs(["encode", "--input", "video.mp4"])).toEqual({
       type: "encode",
       options: {
         input: "video.mp4",
         output: null,
         videoCodec: "h265",
-        crf: 23,
+        crf: null,
         resolution: null,
         disableAudio: false,
         vf: null,
@@ -25,6 +25,9 @@ describe("ArgsParser", () => {
         video2xPath: null,
         stabilize: null,
         ffmpegPath: null,
+        targetMinVmaf: null,
+        samples: null,
+        sampleDuration: null,
       },
     });
   });
@@ -65,6 +68,9 @@ describe("ArgsParser", () => {
         video2xPath: null,
         stabilize: null,
         ffmpegPath: null,
+        targetMinVmaf: null,
+        samples: null,
+        sampleDuration: null,
       },
     });
   });

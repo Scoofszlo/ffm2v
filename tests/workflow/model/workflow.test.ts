@@ -53,6 +53,9 @@ describe("WorkflowSchema", () => {
           video2xPath: null,
           stabilize: null,
           ffmpegPath: null,
+          targetMinVmaf: null,
+          samples: null,
+          sampleDuration: null,
         },
       });
     });
@@ -242,6 +245,199 @@ describe("WorkflowSchema", () => {
         "Rotation metadata cannot be kept when using video2x for frame interpolation.",
       );
     });
+
+    it.each([null, undefined])(
+      "applies the default CRF of 23 when CRF is %s and no target is given",
+      (crf) => {
+        const workflow = parseWorkflow({
+          type: "encode",
+          options: {
+            input: "video.mp4",
+            output: null,
+            crf,
+            targetMinVmaf: null,
+          },
+        });
+
+        if (workflow.type !== "encode") {
+          throw new Error("Expected the encode workflow");
+        }
+
+        expect(workflow.options.crf).toEqual(23);
+      },
+    );
+
+    it("leaves CRF unset when a target minimum VMAF is given", () => {
+      const workflow = parseWorkflow({
+        type: "encode",
+        options: {
+          input: "video.mp4",
+          output: null,
+          crf: null,
+          targetMinVmaf: "95",
+        },
+      });
+
+      if (workflow.type !== "encode") {
+        throw new Error("Expected the encode workflow");
+      }
+
+      expect(workflow.options.crf).toBeNull();
+    });
+
+    it.each(["0", "95", "95.5", "100"])(
+      "accepts the target minimum VMAF %s",
+      (targetMinVmaf) => {
+        const workflow = parseWorkflow({
+          type: "encode",
+          options: {
+            input: "video.mp4",
+            output: null,
+            crf: null,
+            targetMinVmaf,
+          },
+        });
+
+        if (workflow.type !== "encode") {
+          throw new Error("Expected the encode workflow");
+        }
+
+        expect(workflow.options.targetMinVmaf).toEqual(Number(targetMinVmaf));
+      },
+    );
+
+    it.each(["-1", "100.5", "101", "not-a-number"])(
+      "rejects the target minimum VMAF %s",
+      (targetMinVmaf) => {
+        expect(() =>
+          parseWorkflow({
+            type: "encode",
+            options: {
+              input: "video.mp4",
+              output: null,
+              crf: null,
+              targetMinVmaf,
+            },
+          }),
+        ).toThrow();
+      },
+    );
+
+    it("rejects CRF together with a target minimum VMAF", () => {
+      expect(() =>
+        parseWorkflow({
+          type: "encode",
+          options: {
+            input: "video.mp4",
+            output: null,
+            crf: "18",
+            targetMinVmaf: "95",
+          },
+        }),
+      ).toThrow(
+        "CRF and target minimum VMAF cannot be specified at the same time. Choose only one.",
+      );
+    });
+
+    it.each([{ samples: "3" }, { sampleDuration: "5" }])(
+      "rejects sampling options without a target: %o",
+      (sampling) => {
+        expect(() =>
+          parseWorkflow({
+            type: "encode",
+            options: {
+              input: "video.mp4",
+              output: null,
+              crf: null,
+              targetMinVmaf: null,
+              ...sampling,
+            },
+          }),
+        ).toThrow(
+          "Target minimum VMAF must be specified when samples or sample duration is specified.",
+        );
+      },
+    );
+
+    it.each([
+      { samples: "0" },
+      { samples: "2.5" },
+      { sampleDuration: "0" },
+      { sampleDuration: "2.5" },
+    ])("rejects the invalid sampling option %o", (sampling) => {
+      expect(() =>
+        parseWorkflow({
+          type: "encode",
+          options: {
+            input: "video.mp4",
+            output: null,
+            crf: null,
+            targetMinVmaf: "95",
+            ...sampling,
+          },
+        }),
+      ).toThrow();
+    });
+
+    it("passes samples and sample duration through when a target is given", () => {
+      const workflow = parseWorkflow({
+        type: "encode",
+        options: {
+          input: "video.mp4",
+          output: null,
+          crf: null,
+          targetMinVmaf: "95",
+          samples: "4",
+          sampleDuration: "10",
+        },
+      });
+
+      if (workflow.type !== "encode") {
+        throw new Error("Expected the encode workflow");
+      }
+
+      expect(workflow.options.samples).toEqual(4);
+      expect(workflow.options.sampleDuration).toEqual(10);
+    });
+
+    it("applies default sampling options when only a target is given", () => {
+      const workflow = parseWorkflow({
+        type: "encode",
+        options: {
+          input: "video.mp4",
+          output: null,
+          crf: null,
+          targetMinVmaf: "95",
+        },
+      });
+
+      if (workflow.type !== "encode") {
+        throw new Error("Expected the encode workflow");
+      }
+
+      expect(workflow.options.samples).toEqual(3);
+      expect(workflow.options.sampleDuration).toEqual(5);
+    });
+
+    it.each(["video2x", "minterpolate"])(
+      "rejects a target minimum VMAF with %s interpolation",
+      (interpolationMode) => {
+        expect(() =>
+          parseWorkflow({
+            type: "encode",
+            options: {
+              input: "video.mp4",
+              output: null,
+              crf: null,
+              targetMinVmaf: "95",
+              interpolationMode,
+              fpsMultiplier: 2,
+              targetFps: 60,
+            },
+          }),
+        ).toThrow("Target minimum VMAF cannot be used");
+      },
+    );
   });
 
   describe("merge", () => {
