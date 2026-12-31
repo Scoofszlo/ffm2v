@@ -1,4 +1,5 @@
 import { spawnSync } from "child_process";
+import { getBestCrf } from "@/algo/crfSearch";
 import { print } from "@/cli/printer";
 import { VIDEO2X_SUCCESS_EXIT_CODE } from "@/constants";
 import { FilterchainHandler } from "@/filtering/filterchain/handler";
@@ -8,7 +9,10 @@ import { generateScaleFilter } from "@/filtering/filters/scale";
 import { generateStabilizationFilter } from "@/filtering/filters/stabilization";
 import { FFmpegArgs } from "@/workflow/model/ffmpegArgs";
 import { Video2xArgs } from "@/workflow/model/video2xArgs";
-import type { EncodeWorkflow } from "@/workflow/model/workflow";
+import type {
+  EncodeWorkflow,
+  EncodeWorkflowOpts,
+} from "@/workflow/model/workflow";
 import { generateStabilizationData } from "@/workflow/stabilization";
 import {
   generateVideo2xCommand,
@@ -69,7 +73,7 @@ function encodeVideo(
 }
 
 /**
- * Runs the video2x pipeline for a single file. FFmpeg applies the filter chain
+ * Runs the video2x pipeline for a single file. FFmpeg applies the filterchain
  * (stabilization, resolution scaling) and writes a lossless Matroska stream to
  * stdout, which is piped into video2x's stdin; video2x then interpolates the
  * frames and writes the output file. Both processes run concurrently, so this
@@ -138,6 +142,61 @@ async function encodeVideoWithVideo2x(
 }
 
 /**
+ * Builds the encode filterchain from the options, in this order:
+ * stabilization, resolution scaling, minterpolate, then any custom filter.
+ * @param opts - The validated encode options.
+ * @param transformFilePath - The stabilization transform file, or `null` when
+ * the video is not stabilized.
+ * @returns The comma-joined filterchain, or an empty string when there are no
+ * filters.
+ * @throws Will throw an error if stabilization is on but no transform file is
+ * given.
+ */
+function buildEncodeFilterchain(
+  opts: EncodeWorkflowOpts,
+  transformFilePath: string | null,
+): string {
+  const fch = new FilterchainHandler();
+
+  if (opts.stabilize) {
+    if (!transformFilePath) {
+      throw new Error(
+        "Stabilization is enabled but no transform file was given.",
+      );
+    }
+    fch.addFilter(
+      generateStabilizationFilter(transformFilePath, opts.stabilize),
+    );
+  }
+
+  // If user supplies a resolution value, generate the scale filter and
+  // add it to the filterchain
+  if (opts.resolution) {
+    fch.addFilter(
+      generateScaleFilter(opts.resolution.width, opts.resolution.height),
+    );
+  }
+
+  // If user supplies an interpolation value, generate the minterpolate
+  // filter and add it to the filterchain
+  if (opts.interpolationMode === "minterpolate" && opts.targetFps) {
+    fch.addFilter(
+      generateMinterpolateFilter({
+        ...MINTERPOLATE_BALANCED_PRESET,
+        fps: opts.targetFps,
+      }),
+    );
+  }
+
+  // If user adds a custom filter, add it to the filterchain
+  if (opts.vf) {
+    fch.addFilter(opts.vf);
+  }
+
+  return fch.getFilters();
+}
+
+/**
  * Runs the encode workflow. Collects files from the input source, moves
  * non-video files to the output directory, and encodes each video. Videos with
  * stabilization enabled get a detection pass first. Videos encoded with video2x
@@ -151,7 +210,7 @@ export async function runEncode(workflow: EncodeWorkflow) {
   const opts = workflow.options;
 
   // Prepare core parameters for the encoding process
-  const ffmpegArgs = new FFmpegArgs(opts);
+  let ffmpegArgs = new FFmpegArgs(opts);
   const ffmpegPath = resolveProgramExecutable("ffmpeg", opts.ffmpegPath);
   const tmpDir = workflow.tmpDir;
   const inputSource = resolveInputSource(opts.input);
@@ -165,8 +224,6 @@ export async function runEncode(workflow: EncodeWorkflow) {
 
   // Start the encoding process for each file, OR move non-video files to the output directory
   for (const file of files) {
-    const fch = new FilterchainHandler();
-
     if (!file.isVideo) {
       const outputPath = resolveOutputPath(file, inputSource, outputDir, false);
       moveFile({
@@ -207,42 +264,41 @@ export async function runEncode(workflow: EncodeWorkflow) {
         opts.stabilize,
       );
       file.setTransformFilePath(trfFilePath);
+    }
 
-      const stabFilter = generateStabilizationFilter(
-        trfFilePath,
-        opts.stabilize,
+    const filterchain = buildEncodeFilterchain(opts, file.transformFilePath);
+
+    // If user supplies a target VMAF value, search for the best CRF that meets
+    // that target.
+    if (opts.targetMinVmaf !== null) {
+      print(
+        `\n${chalk.bold(`Searching CRF for '${file.fullPath}' at VMAF ${opts.targetMinVmaf}...`)}`,
       );
-      fch.addFilter(stabFilter);
-    }
 
-    // If user supplies a resolution value, generate the scale filter and
-    // add it to the filterchain
-    if (opts.resolution) {
-      const scaleFilter = generateScaleFilter(
-        opts.resolution.width,
-        opts.resolution.height,
+      const { crf, warnings } = getBestCrf(
+        {
+          ffmpegPath,
+          tmpDir,
+          inputPath: file.fullPath,
+          duration: file.duration,
+          opts,
+          buildFilterchain: (transformFilePath) =>
+            buildEncodeFilterchain(opts, transformFilePath),
+        },
+        (probeCrf, score) => {
+          print(`  CRF ${probeCrf}: lowest sample VMAF ${score.toFixed(2)}`);
+        },
       );
-      fch.addFilter(scaleFilter);
+
+      for (const warning of warnings) {
+        print(warning, "warning");
+      }
+
+      print(`Chosen CRF ${crf} for '${file.fullPath}'.`, "success");
+      ffmpegArgs = new FFmpegArgs({ ...opts, crf });
     }
 
-    // If user supplies an interpolation value, generate the minterpolate
-    // filter and add it to the filterchain
-    if (opts.interpolationMode === "minterpolate" && opts.targetFps) {
-      const minterpFilter = generateMinterpolateFilter({
-        ...MINTERPOLATE_BALANCED_PRESET,
-        fps: opts.targetFps,
-      });
-      fch.addFilter(minterpFilter);
-    }
-
-    // If user adds a custom filter, add it to the filterchain
-    if (opts.vf) {
-      fch.addFilter(opts.vf);
-    }
-
-    const filterchain = fch.getFilters();
-
-    // video2x interpolation: FFmpeg applies the filter chain and pipes the
+    // video2x interpolation: FFmpeg applies the filterchain and pipes the
     // result into video2x, which does the actual interpolation.
     if (opts.interpolationMode === "video2x") {
       const video2xPath = resolveProgramExecutable("video2x", opts.video2xPath);

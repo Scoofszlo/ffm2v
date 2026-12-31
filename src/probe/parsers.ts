@@ -67,3 +67,42 @@ export function pickMaxFps(fpsValues: number[]): number {
   }
   return maxFps;
 }
+
+/**
+ * Parses the output of an ffprobe `format=start_time,duration` query and
+ * returns the content length. ffprobe's `duration` runs from time zero, so a
+ * container that starts late (a non-zero `start_time`) is longer than its
+ * content by that start time. A missing `start_time` (`N/A`) counts as zero.
+ * @param output - The raw ffprobe output, such as `5.000000,15.031000`.
+ * @param videoPath - The video path, used in the error message.
+ * @returns The content length in seconds.
+ * @throws Will throw an error if the output does not hold two numbers or the
+ * content length is not positive.
+ */
+export function parseContentDuration(
+  output: string,
+  videoPath: string,
+): number {
+  const [startText, durationText] = output.split(",");
+  const start =
+    startText === "N/A" || startText === undefined ? 0 : parseFloat(startText);
+  const end = parseFloat(durationText ?? "");
+  const length = end - start;
+  if (!Number.isFinite(start) || !Number.isFinite(length) || length <= 0) {
+    throw new Error(`Invalid duration format for '${videoPath}': ${output}`);
+  }
+  return length;
+}
+
+/**
+ * Checks whether an `ffmpeg -filters` listing includes a filter. Each filter
+ * line is `flags name type description`, so the name is the second token.
+ * @param output - The raw `ffmpeg -hide_banner -filters` output.
+ * @param filterName - The filter to look for, such as `libvmaf`.
+ * @returns `true` if a filter line has exactly this name.
+ */
+export function listsFfmpegFilter(output: string, filterName: string): boolean {
+  return output
+    .split("\n")
+    .some((line) => line.trim().split(/\s+/)[1] === filterName);
+}

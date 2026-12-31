@@ -5,14 +5,14 @@ import {
 import { escapeFilterPath } from "./util";
 
 /**
- * Generates the FFmpeg `vidstabtransform` filter chain that applies
+ * Generates the FFmpeg `vidstabtransform` filterchain that applies
  * stabilization using a previously generated transform file, followed by the
  * unsharp filter.
  * @param trfFilePath - The path to the transform (`.trf`) file produced by the
  * detect pass.
  * @param strength - The stabilization strength, from 1 (weakest) to 5
  * (strongest).
- * @returns The combined stabilization and unsharp filter chain.
+ * @returns The combined stabilization and unsharp filterchain.
  * @throws Will throw an error if the strength is not between 1 and 5.
  */
 export function generateStabilizationFilter(

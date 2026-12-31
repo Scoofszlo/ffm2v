@@ -3,6 +3,7 @@ import path from "path";
 import type { FFmpegArgs } from "@/workflow/model/ffmpegArgs";
 import type { MediaFile } from "@/workflow/model/mediaFile";
 import { createMediaFile, hasVideoExtension } from "@/workflow/util";
+import type { SampleClip } from "../../../algo/crfSearch/types";
 import type { InputSource } from "./types";
 
 /**
@@ -141,14 +142,14 @@ export function resolveOutputPath(
 
 /**
  * Assembles the FFmpeg arguments shared by the normal encode and the video2x
- * pre-stage: rotation handling, the input, and the filter chain.
+ * pre-stage: rotation handling, the input, and the filterchain.
  * @param inputPath - The path to the input video.
  * @param args - The encoding arguments derived from the user options.
- * @param filterchain - The filter chain to apply, emitted via `-vf`; an
+ * @param filterchain - The filterchain to apply, emitted via `-vf`; an
  * empty string omits the flag.
- * @returns The FFmpeg arguments up to and including the filter chain.
+ * @returns The FFmpeg arguments up to and including the filterchain.
  */
-function buildFFmpegInputArgs(
+export function buildFFmpegInputArgs(
   inputPath: string,
   args: FFmpegArgs,
   filterchain: string,
@@ -169,12 +170,12 @@ function buildFFmpegInputArgs(
 
 /**
  * Assembles the FFmpeg argument array for encoding a single video, in the
- * order: rotation metadata, input, filter chain, video codec, CRF, audio
+ * order: rotation metadata, input, filterchain, video codec, CRF, audio
  * options, and output path.
  * @param inputPath - The path to the input video.
  * @param outputPath - The path to write the encoded video to.
  * @param args - The encoding arguments derived from the user options.
- * @param filterchain - The filter chain to apply, emitted via `-vf`; an
+ * @param filterchain - The filterchain to apply, emitted via `-vf`; an
  * empty string omits the flag. It already includes any resolution scale.
  * @returns The FFmpeg arguments, excluding the executable name.
  */
@@ -204,7 +205,7 @@ export function generateFFmpegCommand(
  * output.
  * @param inputPath - The path to the input video.
  * @param args - The encoding arguments derived from the user options.
- * @param filterchain - The filter chain to apply, emitted via `-vf`; an
+ * @param filterchain - The filterchain to apply, emitted via `-vf`; an
  * empty string omits the flag.
  * @returns The FFmpeg arguments, excluding the executable name.
  */
@@ -220,4 +221,15 @@ export function generateFFmpegPipeCommand(
   command.push("-f", "matroska", "pipe:1");
 
   return command;
+}
+
+/**
+ * Builds the FFmpeg input options that limit an input to one sample clip. They
+ * must go before `-i`. Input seeking uses the container's own timeline, so a
+ * non-zero `start_time` needs no extra offset.
+ * @param clip - The clip window, with `start` and `length` in seconds.
+ * @returns The `-ss` and `-t` arguments.
+ */
+export function clipWindowArgs(clip: SampleClip): string[] {
+  return ["-ss", clip.start.toString(), "-t", clip.length.toString()];
 }
