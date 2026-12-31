@@ -2,6 +2,7 @@ import { spawnSync } from "child_process";
 import type { Resolution } from "@/types";
 import type { MediaFile } from "@/workflow/model/mediaFile";
 import {
+  parseContentDuration,
   parseFps,
   parseResolution,
   pickHighestResolution,
@@ -119,24 +120,17 @@ export function checkHasAudio(filePath: string): boolean {
 }
 
 /**
- * Reads a video's duration in seconds using ffprobe.
+ * Reads a video's content length in seconds using ffprobe. The length is the
+ * container duration minus its start time, so a late-starting container is not
+ * counted from time zero.
  * @param filePath - The path to the video.
- * @returns The duration in seconds.
+ * @returns The content length in seconds.
  * @throws Will throw an error if ffprobe fails or returns an invalid duration.
  */
 export function getVideoDuration(filePath: string): number {
   const output = runFFprobe(
-    [
-      "-show_entries",
-      "format=duration",
-      "-of",
-      "default=noprint_wrappers=1:nokey=1",
-    ],
+    ["-show_entries", "format=start_time,duration", "-of", "csv=p=0"],
     filePath,
   );
-  const duration = parseFloat(output);
-  if (isNaN(duration)) {
-    throw new Error(`Invalid duration format for '${filePath}': ${output}`);
-  }
-  return duration;
+  return parseContentDuration(output, filePath);
 }
