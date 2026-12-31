@@ -14,7 +14,6 @@
     // Was inherited from @tsconfig/node20 before this config stopped extending it.
     "target": "es2022",
     "lib": ["es2023"],
-    "esModuleInterop": true,
 
     // Stricter Typechecking Options
     "noUncheckedIndexedAccess": true,
@@ -38,10 +37,10 @@
     "skipLibCheck": true,
 
     // @ alias for src directory
-    "baseUrl": "./src",
     "paths": {
-      "@/*": ["*"]
-    }
+      "@/*": ["./src/*"]
+    },
+    "types": ["node"]
   },
   "include": ["./src/**/*", "./tests/**/*"],
   "exclude": ["./node_modules/**/*", "./dist/**/*", "./scripts/**/*"]
