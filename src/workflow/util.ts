@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import { VIDEO_EXTENSIONS } from "@/constants";
 import { checkHasAudio, getVideoDuration } from "@/probe/index";
+import { listsFfmpegFilter } from "@/probe/parsers";
 import which from "which";
 import { MediaFile } from "./model/mediaFile";
 import type { Video2xArgs } from "./model/video2xArgs";
@@ -160,6 +161,22 @@ export function checkDeps(deps: string[]) {
       `Missing dependencies: ${Array.from(missingDeps).join(", ")}. Please install them and ensure they are in your PATH.`,
     );
   }
+}
+
+/**
+ * Checks whether an FFmpeg build provides a filter, by reading the filter list
+ * from `ffmpeg -filters`. Each filter line is `flags name type description`.
+ * @param ffmpegPath - The path to the FFmpeg executable.
+ * @param filterName - The filter to look for, such as `libvmaf`.
+ * @returns `true` if the build lists the filter.
+ * @throws Will throw an error if FFmpeg cannot be run.
+ */
+export function hasFfmpegFilter(
+  ffmpegPath: string,
+  filterName: string,
+): boolean {
+  const output = runCommand(ffmpegPath, ["-hide_banner", "-filters"]);
+  return listsFfmpegFilter(output, filterName);
 }
 
 /**
