@@ -14,6 +14,8 @@ import { runCommand } from "@/workflow/util";
  * (strongest).
  * @param transformFileName - The name of the transform file to write inside
  * `tmpDir`, such as `transforms.trf` or `transforms-0.trf`.
+ * @param inputArgs - FFmpeg input options placed before `-i`, such as a clip
+ * window (`-ss`, `-t`). Empty for the whole video.
  * @returns The path to the generated transform (`.trf`) file.
  * @throws Will throw an error if the FFmpeg process cannot be started or exits
  * with a non-zero status.
@@ -24,11 +26,13 @@ export function generateStabilizationData(
   inputPath: string,
   strength: number,
   transformFileName = "transforms.trf",
+  inputArgs: string[] = [],
 ): string {
   const trfFilePath = path.join(tmpDir, transformFileName);
   const escapedTrfFilePath = escapeFilterPath(trfFilePath);
 
   const command = [
+    ...inputArgs,
     "-i",
     inputPath,
     "-vf",

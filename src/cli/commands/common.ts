@@ -19,7 +19,7 @@ export const commonEncodingOpts = [
     new Option(
       "--crf <number>",
       "Controls the encoding quality. Lower values result in higher quality and larger file size",
-    ).default(23),
+    ).default(null),
   () =>
     new Option(
       "--stabilize <strength>",

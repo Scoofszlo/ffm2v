@@ -78,6 +78,24 @@ const encodeOptionsSchema = commonOptionsSchema
 
         return { width, height };
       }),
+    targetMinVmaf: z.coerce
+      .number()
+      .min(0, "Target minimum VMAF score must be between 0 and 100")
+      .max(100, "Target minimum VMAF score must be between 0 and 100")
+      .nullable()
+      .default(null),
+    samples: z.coerce
+      .number()
+      .int()
+      .min(1, "Samples must be at least 1")
+      .nullable()
+      .default(null),
+    sampleDuration: z.coerce
+      .number()
+      .int()
+      .min(1, "Sample duration must be at least 1 second")
+      .nullable()
+      .default(null),
     keepRotationMetadata: z.boolean().default(false),
     vf: z.string().nullable().default(null),
   })
@@ -88,6 +106,43 @@ const encodeOptionsSchema = commonOptionsSchema
         code: "custom",
         message: "Input and output files cannot be the same.",
         path: ["output"],
+      });
+    }
+
+    // If CRF and target minimu VMAF is specified, trigger an error
+    if (
+      data.crf !== null &&
+      data.crf !== undefined &&
+      data.targetMinVmaf !== null
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message:
+          "CRF and target minimum VMAF cannot be specified at the same time. Choose only one.",
+        path: ["crf", "targetMinVmaf"],
+      });
+    }
+
+    // If either samples or sample duration is specified but target min VMAF is
+    // not specified, trigger an error
+    if (
+      (data.samples !== null || data.sampleDuration !== null) &&
+      data.targetMinVmaf === null
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message:
+          "Target minimum VMAF must be specified when samples or sample duration is specified.",
+        path: ["samples", "sampleDuration"],
+      });
+    }
+
+    // If target min VMAF and interpolation mode is used, trigger an error
+    if (data.targetMinVmaf !== null && data.interpolationMode !== null) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Target minimum VMAF cannot be used for  frame interpolation.",
+        path: ["targetMinVmaf", "interpolationMode"],
       });
     }
 
@@ -122,6 +177,24 @@ const encodeOptionsSchema = commonOptionsSchema
         path: ["keepRotationMetadata"],
       });
     }
+  })
+  .transform((data) => {
+    // With a target minimum VMAF, the search chooses CRF, so CRF stays unset
+    // and the sampling options get their defaults instead.
+    if (data.targetMinVmaf !== null) {
+      return {
+        ...data,
+        samples: data.samples ?? 3,
+        sampleDuration: data.sampleDuration ?? 5,
+      };
+    }
+
+    // Without a target, fall back to the default CRF.
+    if (data.crf === null || data.crf === undefined) {
+      return { ...data, crf: 23 };
+    }
+
+    return data;
   });
 
 const mergeOptionsSchema = commonOptionsSchema
@@ -146,6 +219,14 @@ const mergeOptionsSchema = commonOptionsSchema
         path: ["fpsMultiplier"],
       });
     }
+  })
+  .transform((data) => {
+    // Merge has no target path, so it always gets the default CRF.
+    if (data.crf === null || data.crf === undefined) {
+      return { ...data, crf: 23 };
+    }
+
+    return data;
   });
 
 const updateOptionsSchema = z.object({

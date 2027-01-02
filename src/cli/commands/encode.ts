@@ -19,6 +19,21 @@ const encodingOpts = [
   ...commonEncodingOpts,
   () =>
     new Option(
+      "--target-min-vmaf <number>",
+      "Target minimum VMAF score for the output video",
+    ).default(null),
+  () =>
+    new Option(
+      "--samples <number>",
+      "Number of samples to use for VMAF calculation",
+    ).default(null),
+  () =>
+    new Option(
+      "--sample-duration <seconds>",
+      "Duration of each sample for VMAF calculation",
+    ).default(null),
+  () =>
+    new Option(
       "--vfilter, --vf <filter>",
       "Custom video filter(s) appended to FFmpeg's -vf chain, after the built-in stabilization, minterpolate, and --resolution filters (e.g., crop=640:360:100:50,fps=30)",
     ).default(null),

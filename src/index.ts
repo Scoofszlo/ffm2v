@@ -7,7 +7,11 @@ import { WorkflowSchema } from "./workflow/model/workflow";
 import { runEncode } from "./workflow/tasks/encode/index";
 import { runMerge } from "./workflow/tasks/merge/index";
 import { runUpdate } from "./workflow/tasks/update/index";
-import { checkDeps } from "./workflow/util";
+import {
+  checkDeps,
+  hasFfmpegFilter,
+  resolveProgramExecutable,
+} from "./workflow/util";
 
 const tmpDir = createTmpDir();
 
@@ -29,6 +33,19 @@ try {
     }
 
     if (workflow.type === "encode") {
+      // Target VMAF scoring needs libvmaf in the FFmpeg build. Check before any
+      // file is touched so an unsupported build fails fast.
+      if (workflow.options.targetMinVmaf !== null) {
+        const ffmpegPath = resolveProgramExecutable(
+          "ffmpeg",
+          workflow.options.ffmpegPath,
+        );
+        if (!hasFfmpegFilter(ffmpegPath, "libvmaf")) {
+          throw new Error(
+            "This FFmpeg build does not include libvmaf, which --target-min-vmaf needs. Install a build with libvmaf or point --ffmpeg-path at one.",
+          );
+        }
+      }
       await runEncode(workflow);
     } else {
       await runMerge(workflow);

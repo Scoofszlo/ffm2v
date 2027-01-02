@@ -21,6 +21,9 @@ export class Video2xArgs {
   }
 
   get crf() {
+    if (this.opts.crf === null || this.opts.crf === undefined) {
+      return [];
+    }
     return this.buildExtraEncoderOption("crf", this.opts.crf.toString());
   }
 
